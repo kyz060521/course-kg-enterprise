@@ -1,0 +1,18 @@
+node_modules/
+.env
+.env.*
+!.env.example
+!.env.production.example
+.storage/
+coverage/
+*.log
+web/dist/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# 课程 PDF / 讲义与真实语料：默认忽略，仅保留演示文件
+/corpus/*
+!/corpus/README.md
+!/corpus/sample_courses_data.json

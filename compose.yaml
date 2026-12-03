@@ -1,0 +1,100 @@
+name: course-kg
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: course-kg-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: course_kg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-course_kg_dev}
+      POSTGRES_DB: course_kg
+    ports:
+      - "${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - course_kg_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U course_kg -d course_kg"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    command: ["postgres", "-c", "log_min_duration_statement=500"]
+
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: course-kg-neo4j
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-course_kg_dev_password}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 1G
+      NEO4J_server_memory_pagecache_size: 512m
+      NEO4J_dbms_security_procedures_unrestricted: ""
+    ports:
+      - "${NEO4J_HTTP_PORT:-7474}:7474"
+      - "${NEO4J_BOLT_PORT:-7687}:7687"
+    volumes:
+      - course_kg_neo4jdata:/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "cypher-shell -u neo4j -p ${NEO4J_PASSWORD:-course_kg_dev_password} 'RETURN 1' >/dev/null 2>&1",
+        ]
+      interval: 10s
+      timeout: 8s
+      retries: 20
+      start_period: 20s
+
+  server:
+    build:
+      context: ./server
+    container_name: course-kg-api
+    restart: unless-stopped
+    env_file:
+      - path: ./server/.env
+        required: true
+      - path: ./server/.env.production
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgres://course_kg:${POSTGRES_PASSWORD:-course_kg_dev}@postgres:5432/course_kg
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-course_kg_dev_password}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      STORAGE_DIR: /data/storage
+    volumes:
+      - course_kg_storage:/data/storage
+      - ./corpus:/corpus:ro
+    ports:
+      - "${API_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    command: ["sh", "-c", "npm run migrate && node src/index.js"]
+
+  web:
+    build:
+      context: ./web
+    container_name: course-kg-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      server:
+        condition: service_healthy
+
+volumes:
+  course_kg_pgdata:
+  course_kg_neo4jdata:
+  course_kg_storage:

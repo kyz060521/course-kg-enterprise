@@ -1,0 +1,21 @@
+课程知识图谱与智能问答系统 · 企业版
+Course Knowledge Graph and Intelligent Question Answering System (Enterprise Edition)
+
+Copyright 2026 the project contributors.
+
+本仓库中的源代码和文档采用 Apache License 2.0 授权，完整许可证见 LICENSE。
+
+以下内容不属于 Apache License 2.0 的授权范围，且未包含在本公开仓库中：
+
+1. 课程 PDF、讲义、课件、教材摘录及其 OCR/解析文本；
+2. corpus/all_courses_data.json 以及由其产生的分块、实体、关系、向量或图谱数据；
+3. 课程作者、教师、学生或其他自然人的姓名、邮箱、学号等个人信息；
+4. 学校、院系、课题组或第三方的名称、标识、内部资料和未公开数据。
+
+如需在本项目中导入课程语料，请自行确认版权、个人信息保护与学校/单位权属要求。
+公开仓库只提供 corpus/sample_courses_data.json 作为合成演示数据。
+
+本项目在开发过程中使用了 AI 辅助生成代码、文档和测试；相关内容由维护者复核后提交。
+AI 辅助不改变第三方的版权、专利或其他权利。
+
+第三方依赖不随本仓库捆绑分发，其许可证以各自 package 中的 LICENSE 文件为准。
