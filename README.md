@@ -2,6 +2,16 @@
 
 面向《人工智能基础》课程的课程知识图谱构建、人工审核与可溯源智能问答平台。项目由原单体 `index.html + proxy.js` 原型重构而来，采用 **PostgreSQL 事实源 + Neo4j 图谱投影** 的双存储架构，提供 API、管理台、导入流水线、测试、容器化部署与工程文档。
 
+> **一句话**：把课程 PDF 变成可审核的知识图谱，再让它回答学生的问题——每个答案都能点回原讲义页码。
+>
+> | 想确认什么 | 从哪看 |
+> |---|---|
+> | 代码是不是能跑 | `cd server && npm test` → 29 项单元/API 测试；`docker compose up -d --wait postgres neo4j` 一键起依赖 |
+> | 接口是不是设计过 | [Swagger UI](/api/docs) 在线调试，[`contracts/openapi.json`](contracts/openapi.json) 由 Zod 生成，37 条路由 |
+> | 审核闭环是不是真闭环 | 语料 → 分块 → Provider 抽取 → 人工审核 → Neo4j 投影，链路见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+> | 答案凭什么是可溯源的 | BM25 召回 + 图谱实体加权，引用落到**页码级**，追问链路见 [docs/RUNBOOK.md](docs/RUNBOOK.md) |
+> | 边界有没有自己说清 | 文末「已知边界」四条，含 BM25 单进程内存、未接 SSO |
+
 > **开源与数据说明**：本仓库只包含代码、文档和合成演示语料。真实课程 PDF/讲义、`corpus/all_courses_data.json`、由其产生的分块/实体/关系数据，以及教师姓名、邮箱等个人信息，均不随公开仓库发布。详见 [`NOTICE`](NOTICE) 与 [`corpus/README.md`](corpus/README.md)。
 >
 > **AI 辅助开发说明**：本项目在开发过程中使用了 AI 辅助生成代码、文档和测试，相关内容由维护者复核后提交。详见 [`docs/OPEN_SOURCE_RELEASE.md`](docs/OPEN_SOURCE_RELEASE.md)。
