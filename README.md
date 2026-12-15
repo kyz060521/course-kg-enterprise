@@ -61,10 +61,12 @@
 
 **为什么双存储**：PostgreSQL 承担强一致事务、审核状态、任务队列与审计；Neo4j 只负责图查询与可视化投影。图谱可随时由 PostgreSQL 全量重建，避免把业务事实锁在图数据库里。
 
+**Redis 的定位**：只做加速层——检索结果缓存（TTL 60s，导入后按版本号整体失效）与多副本共享限流（`INCR` + `PEXPIRE`）。任务队列仍在 PostgreSQL，不用 Redis 队列；未配置 `REDIS_URL` 时缓存与限流自动降级，服务照常启动。
+
 ## 技术栈
 
 - **API**：Node.js 22、Express 5、Knex、Zod、JWT、Pino、Prometheus
-- **数据**：PostgreSQL 17、Neo4j 5.26
+- **数据**：PostgreSQL 17、Neo4j 5.26、Redis 7（缓存 / 限流，可选）
 - **Web**：Vue 3、TypeScript、Vite、Element Plus、Pinia、Vue Router、ECharts、vis-network
 - **工程**：Docker Compose、多阶段镜像、GitHub Actions、Vitest、ESLint、OpenAPI
 
@@ -73,7 +75,7 @@
 ### 1. 启动依赖
 
 ```bash
-docker compose up -d --wait postgres neo4j
+docker compose up -d --wait postgres neo4j redis
 ```
 
 | 服务 | 地址 |
@@ -81,6 +83,7 @@ docker compose up -d --wait postgres neo4j
 | PostgreSQL | `127.0.0.1:55432` |
 | Neo4j Browser | `http://127.0.0.1:7474` |
 | Neo4j Bolt | `bolt://127.0.0.1:7687` |
+| Redis | `127.0.0.1:6379`（.env 里 `REDIS_URL=redis://127.0.0.1:6379/0`，留空则不启用） |
 
 ### 2. 启动 API
 

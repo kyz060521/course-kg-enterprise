@@ -8,14 +8,21 @@ import { errors } from '../core/errors.js';
 import { contextOf } from './_context.js';
 import { pageOf } from './_paginate.js';
 
-export function importRoutes({ corpusImportService, extractionService, importService, auth }) {
+export function importRoutes({
+  corpusImportService,
+  extractionService,
+  importService,
+  auth,
+  limiters = {},
+}) {
   const router = Router();
+  const writeRateLimiter = limiters.writeLimiter ?? writeLimiter;
   router.use(auth.authenticate);
 
   router.post(
     '/corpus',
     auth.requireMinimumRole('editor'),
-    writeLimiter,
+    writeRateLimiter,
     corpusUpload,
     validate({ body: corpusImportFields }),
     async (req, res) => {

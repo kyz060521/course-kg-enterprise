@@ -43,7 +43,7 @@ core            配置、日志、错误、请求上下文、OpenAPI
 
 ### 任务队列
 
-不引入 Redis，直接使用 PostgreSQL 行锁：
+任务队列不用 Redis，直接使用 PostgreSQL 行锁：
 
 ```sql
 SELECT ... FROM import_jobs
@@ -54,6 +54,19 @@ LIMIT 1;
 ```
 
 Runner 以固定间隔轮询，领取后置为 `running`，完成后写 `completed`，异常写 `failed` 并保留错误。多 API 副本可安全共享同一队列。
+
+### 缓存与限流（Redis，可选）
+
+Redis 在本系统中**只做加速层**，不承载业务事实：
+
+| 用途 | Key 形态 | 说明 |
+| --- | --- | --- |
+| 检索结果缓存 | `kg:search:<版本号>:<courseId>:<topK>:<问题哈希>` | 默认 TTL 60s（`CACHE_SEARCH_TTL_SECONDS`），命中直接返回，响应带 `cached: true` |
+| 缓存版本号 | `kg:ver:retrieval` | 语料导入/图谱重建时 `INCR`，一次失效所有实例的旧缓存 |
+| 分布式限流 | `kg:rl:<限流器>:<key>` | `INCR` + `PEXPIRE`，多副本共享同一配额，避免"每台机器各限一次" |
+| 健康探针 | — | `/health/ready` 的 `checks.redis` 只上报状态，不参与就绪判定 |
+
+降级策略：未配置 `REDIS_URL`、连接失败或 Redis 命令报错时，缓存按未命中回源 PostgreSQL，限流退回 `express-rate-limit` 的进程内计数；启动流程不因 Redis 不可用而阻塞。
 
 ## 4. 导入与抽取流水线
 
@@ -158,6 +171,7 @@ views → api/* → http.ts（token 注入、401 refresh、错误归一）
 | 取舍 | 原因 |
 | --- | --- |
 | PostgreSQL 任务队列而非 Redis/BullMQ | 减少一个中间件；当前吞吐足够；事务内可同时写业务数据 |
+| Redis 只做缓存与限流 | 命中即省一次 PG 查询；多副本配额一致；不把任务状态放进 Redis，避免两份事实源 |
 | Neo4j 只做投影 | 图数据库不适合承载审核状态与事务；投影可重建 |
 | mock Provider 作为默认 | CI 与演示可重复；真实模型通过配置切换 |
 | BM25 而非向量检索 | 课程语料 314 分块，BM25 足够且零依赖；后续可替换检索接口 |

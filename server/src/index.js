@@ -34,7 +34,7 @@ async function main() {
   const app = createApp(container);
   const server = app.listen(config.port, '0.0.0.0', () => {
     logger.info(
-      { port: config.port, env: config.nodeEnv, prefix: config.apiPrefix, llm: container.llmProvider.name },
+      { port: config.port, env: config.nodeEnv, prefix: config.apiPrefix, llm: container.llmProvider.name, redis: container.redis?.status?.() ?? 'disabled' },
       'course-kg API started',
     );
   });
@@ -54,6 +54,7 @@ async function main() {
 
     await container.services.jobRunner.stop();
     await new Promise((resolve) => server.close(resolve));
+    await container.redis?.close();
     await container.db.destroy();
     await closeNeo4j();
     logger.info('shutdown complete');

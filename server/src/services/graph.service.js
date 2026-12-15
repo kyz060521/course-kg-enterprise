@@ -135,13 +135,29 @@ export function createStatsService({
   return { dashboard };
 }
 
-export function createHealthService({ dbCheck, neo4jCheck, llmProvider, importJobRepository, graphRepository, logger }) {
+export function createHealthService({
+  dbCheck,
+  neo4jCheck,
+  redisCheck = null,
+  llmProvider,
+  importJobRepository,
+  graphRepository,
+  logger,
+}) {
   async function ready() {
     const checks = { database: false, neo4j: false };
-    await Promise.all([
+    const tasks = [
       dbCheck().then(() => (checks.database = true)).catch((error) => logger.warn({ err: error }, 'db health failed')),
       neo4jCheck().then(() => (checks.neo4j = true)).catch((error) => logger.warn({ err: error }, 'neo4j health failed')),
-    ]);
+    ];
+    if (redisCheck) {
+      // Redis 是可选加速层：只上报状态，不参与就绪判定
+      checks.redis = false;
+      tasks.push(
+        redisCheck().then((ok) => (checks.redis = ok)).catch(() => (checks.redis = false)),
+      );
+    }
+    await Promise.all(tasks);
     return { ok: checks.database && checks.neo4j, checks };
   }
 

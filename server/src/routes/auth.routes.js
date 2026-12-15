@@ -4,10 +4,11 @@ import { validate } from '../middleware/validate.js';
 import { loginBody } from '../schemas/auth.js';
 import { errors } from '../core/errors.js';
 
-export function authRoutes({ authService, tokenService, auth }) {
+export function authRoutes({ authService, tokenService, auth, limiters = {} }) {
   const router = Router();
+  const loginLimiter = limiters.authLimiter ?? authLimiter;
 
-  router.post('/login', authLimiter, validate({ body: loginBody }), async (req, res) => {
+  router.post('/login', loginLimiter, validate({ body: loginBody }), async (req, res) => {
     const result = await authService.login({
       ...req.valid.body,
       ip: req.ip,

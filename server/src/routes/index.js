@@ -14,14 +14,15 @@ export function buildApiRouter(container) {
     tokenService: container.services.tokenService,
     userRepository: container.repositories.users,
   });
+  const limiters = container.limiters ?? {};
 
   const router = Router();
-  router.use('/auth', authRoutes({ ...container.services, auth }));
+  router.use('/auth', authRoutes({ ...container.services, auth, limiters }));
   router.use('/courses', courseRoutes({ ...container.services, auth }));
   router.use('/', knowledgeRoutes({ ...container.services, auth }));
   router.use('/graph', graphRoutes({ ...container.services, auth }));
   router.use('/qa', qaRoutes({ ...container.services, auth }));
-  router.use('/imports', importRoutes({ ...container.services, auth }));
+  router.use('/imports', importRoutes({ ...container.services, auth, limiters }));
   router.use('/admin', adminRoutes({ ...container.services, auditRepository: container.repositories.audit, auth }));
   router.use('/system', systemRoutes({ ...container.services, auth }));
 

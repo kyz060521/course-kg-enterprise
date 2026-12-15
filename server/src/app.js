@@ -73,7 +73,8 @@ export function createApp(container) {
     });
   });
 
-  app.use(config.apiPrefix, apiLimiter, buildApiRouter(container));
+  const limiters = container.limiters ?? { apiLimiter };
+  app.use(config.apiPrefix, limiters.apiLimiter, buildApiRouter({ ...container, limiters }));
 
   app.use(notFound);
   app.use(errorHandler);

@@ -29,6 +29,10 @@ const rawSchema = z.object({
   NEO4J_USER: z.string().min(1).default('neo4j'),
   NEO4J_PASSWORD: z.string().default('course_kg_dev_password'),
 
+  // 可选加速层：留空则缓存与共享限流自动降级
+  REDIS_URL: z.string().default(''),
+  CACHE_SEARCH_TTL_SECONDS: z.coerce.number().int().min(1).max(3600).default(60),
+
   JWT_ACCESS_SECRET: z.string().min(32).default(DEV_ACCESS_SECRET),
   JWT_REFRESH_SECRET: z.string().min(32).default(DEV_REFRESH_SECRET),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).default(900),
@@ -100,6 +104,12 @@ export const config = Object.freeze({
     uri: env.NEO4J_URI,
     user: env.NEO4J_USER,
     password: env.NEO4J_PASSWORD,
+  },
+  redis: {
+    url: env.REDIS_URL,
+  },
+  cache: {
+    searchTtlSeconds: env.CACHE_SEARCH_TTL_SECONDS,
   },
   auth: {
     accessSecret: env.JWT_ACCESS_SECRET,

@@ -38,7 +38,13 @@ function idf(term, index) {
   return Math.log(1 + (index.N - df + 0.5) / (df + 0.5));
 }
 
-export function createRetrievalService({ chunkRepository, entityRepository, relationRepository, chunkLinkRepository }) {
+export function createRetrievalService({
+  chunkRepository,
+  entityRepository,
+  relationRepository,
+  chunkLinkRepository,
+  cache = null,
+}) {
   let index = null;
   let building = null;
 
@@ -57,6 +63,8 @@ export function createRetrievalService({ chunkRepository, entityRepository, rela
 
   function invalidate() {
     index = null;
+    // 多实例共享：版本号一变，所有实例的检索缓存同时失效
+    if (cache?.enabled) void cache.bumpVersion('retrieval');
   }
 
   async function graphContextFor(questionTokens, chunks) {
@@ -77,6 +85,22 @@ export function createRetrievalService({ chunkRepository, entityRepository, rela
   }
 
   async function search(question, { courseId = null, topK = 5 } = {}) {
+    const useCache = Boolean(cache?.enabled);
+    let cacheKey = null;
+    if (useCache) {
+      const version = await cache.getVersion('retrieval');
+      cacheKey = ['search', version, courseId ?? 'all', String(topK), cache.hash(question.trim())];
+      const hit = await cache.getJson(cacheKey);
+      if (hit) return { ...hit, cached: true };
+    }
+
+    const result = await searchUncached(question, { courseId, topK });
+
+    if (cacheKey) await cache.setJson(cacheKey, result);
+    return { ...result, cached: false };
+  }
+
+  async function searchUncached(question, { courseId = null, topK = 5 } = {}) {
     const current = await ensureIndex();
     const queryTokens = [...new Set(tokenize(question))].slice(0, 24);
     if (queryTokens.length === 0 || current.N === 0) {

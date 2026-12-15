@@ -26,8 +26,23 @@ import { createLlmProvider } from './providers/llm/index.js';
 import { createJobRunner } from './jobs/job-runner.js';
 import { checkDbHealth } from './db/knex.js';
 import { checkNeo4jHealth } from './db/neo4j.js';
+import { createRedis } from './infra/redis.js';
+import { createCache } from './infra/cache.js';
+import { RedisRateLimitStore } from './infra/rate-limit-store.js';
+import { createLimiters } from './middleware/rate-limit.js';
 
 export function buildContainer() {
+  const redis = createRedis({ url: config.redis.url, logger });
+  const cache = createCache({
+    redis,
+    namespace: 'kg',
+    defaultTtlSeconds: config.cache.searchTtlSeconds,
+    logger,
+  });
+  const limiters = createLimiters({
+    store: redis.enabled ? new RedisRateLimitStore({ client: redis.client }) : null,
+  });
+
   const repositories = {
     users: createUserRepository(db),
     refreshTokens: createRefreshTokenRepository(db),
@@ -63,6 +78,7 @@ export function buildContainer() {
     entityRepository: repositories.entities,
     relationRepository: repositories.relations,
     chunkLinkRepository: repositories.chunkLinks,
+    cache,
   });
 
   const corpusImportService = createCorpusImportService({
@@ -132,6 +148,7 @@ export function buildContainer() {
   const healthService = createHealthService({
     dbCheck: checkDbHealth,
     neo4jCheck: checkNeo4jHealth,
+    redisCheck: redis.enabled ? () => redis.ping() : null,
     llmProvider,
     importJobRepository: repositories.importJobs,
     graphRepository: repositories.graph,
@@ -153,6 +170,9 @@ export function buildContainer() {
   return {
     config,
     db,
+    redis,
+    cache,
+    limiters,
     repositories,
     llmProvider,
     services: {
